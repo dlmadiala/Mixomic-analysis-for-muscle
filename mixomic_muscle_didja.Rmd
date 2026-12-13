@@ -1,0 +1,1001 @@
+---
+title: "MIX OMIC  MUSCLE"
+author: "Didja Léon MADIALA"
+date: "2026-12-06"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+library(DESeq2)
+library(ggplot2)
+library(mixOmics)
+
+setwd("C:/MADIALA/Dossier scolaire/Master 2 PRIAM AgroParisTech/Cours PRIAM/Scientific projet/PRIAM_sus_scrofa_clean/Mixomic_muscle")
+
+#####################################
+# Analysis of mRNAseq data
+#####################################
+
+data_mRNAseq = read.delim("C:/MADIALA/Dossier scolaire/Master 2 PRIAM AgroParisTech/Cours PRIAM/Scientific projet/PRIAM_sus_scrofa_clean/Mixomic_muscle/mRNAseq_counts.txt", header=TRUE, sep="\t")
+
+dim(data_mRNAseq)
+```
+
+
+
+
+```{r}
+# 31908    50
+
+counts_mRNAseq = as.matrix(data_mRNAseq[,3:50])
+
+rownames(counts_mRNAseq) = data_mRNAseq[,1]
+
+make_meta <- function(sample_names) {
+  parts <- strsplit(sample_names, "_")
+  stage  <- factor(sapply(parts, function(p) sub("stage", "", p[1])),
+                   levels = c("1", "2", "3"))
+  tissue <- factor(sapply(parts, function(p) p[2]))
+  data.frame(stage = stage, tissue = tissue,row.names = sample_names)
+}
+
+meta_mRNAseq = make_meta(colnames(counts_mRNAseq))
+
+dds <- DESeqDataSetFromMatrix(countData = counts_mRNAseq, colData = meta_mRNAseq,
+                                design = ~1)
+
+# Minimal filtering (at least a count of 10 for 2 samples) 
+
+keep <- rowSums(counts(dds) >= 10) >= 2
+
+dds <- dds[keep, ]
+
+rld <- rlog(dds, blind = TRUE)
+
+mRNAseq_rlog <- assay(rld)
+
+# Keep only the Muscle samples
+
+mRNAseq_rlog_muscle = mRNAseq_rlog[,meta_mRNAseq$tissue == "muscle"]
+
+meta_mRNAseq_muscle = meta_mRNAseq[meta_mRNAseq$tissue == "muscle",]
+
+#####################################
+# PCA analysis for the mRNAseq data
+#####################################
+
+pca <- prcomp(t(mRNAseq_rlog_muscle), scale. = FALSE)
+
+percentVar <- 100 * (pca$sdev^2 / sum(pca$sdev^2))
+
+pca_df <- data.frame(
+  PC1 = pca$x[, 1],
+  PC2 = pca$x[, 2],
+  stage = meta_mRNAseq_muscle$stage,
+  tissue = meta_mRNAseq_muscle$tissue
+)
+
+ggplot(pca_df, aes(x = PC1, y = PC2, color = stage)) +
+  geom_point(size = 2) +
+  stat_ellipse(
+    aes(group = stage),
+    level = 0.95,
+    linewidth = 0.6
+  ) +
+  labs(
+    x = paste0("PC1 (", round(percentVar[1], 1), "%)"),
+    y = paste0("PC2 (", round(percentVar[2], 1), "%)"),
+    color = "Stage",
+    title = "PCA mRNAseq - Stage"
+  ) +
+  theme_classic(base_size = 14)
+```
+
+
+```{r}
+#####################################
+# Analysis of miRNA data
+#####################################
+
+data_miRNA = read.delim("C:/MADIALA/Dossier scolaire/Master 2 PRIAM AgroParisTech/Cours PRIAM/Scientific projet/PRIAM_sus_scrofa_clean/Mixomic_muscle/miRNA_counts.txt", header=TRUE, sep="\t")
+
+dim(data_miRNA)
+```
+
+```{r}
+# 125  50
+
+counts_miRNA = as.matrix(data_miRNA[,3:50])
+
+rownames(counts_miRNA) = data_miRNA[,1]
+
+meta_miRNA = make_meta(colnames(counts_miRNA))
+
+dds <- DESeqDataSetFromMatrix(countData = counts_miRNA, colData = meta_miRNA,
+                                design = ~1)
+
+# Minimal filtering (at least a count of 10 for 2 samples) 
+
+keep <- rowSums(counts(dds) >= 10) >= 2
+
+dds <- dds[keep, ]
+
+rld <- rlog(dds, blind = TRUE)
+
+miRNA_rlog <- assay(rld)
+
+# Keep only the Muscle samples
+
+miRNA_rlog_muscle = miRNA_rlog[,meta_miRNA$tissue == "muscle"]
+
+meta_miRNA_muscle = meta_miRNA[meta_miRNA$tissue == "muscle",]
+
+#####################################
+# PCA analysis for the miRNA data
+#####################################
+
+pca <- prcomp(t(miRNA_rlog_muscle), scale. = FALSE)
+
+percentVar <- 100 * (pca$sdev^2 / sum(pca$sdev^2))
+
+pca_df <- data.frame(
+  PC1 = pca$x[, 1],
+  PC2 = pca$x[, 2],
+  stage = meta_miRNA_muscle$stage,
+  tissue = meta_miRNA_muscle$tissue
+)
+
+ggplot(pca_df, aes(x = PC1, y = PC2, color = stage)) +
+  geom_point(size = 2) +
+  stat_ellipse(
+    aes(group = stage),
+    level = 0.95,
+    linewidth = 0.6
+  ) +
+  labs(
+    x = paste0("PC1 (", round(percentVar[1], 1), "%)"),
+    y = paste0("PC2 (", round(percentVar[2], 1), "%)"),
+    color = "Stage",
+    title = "PCA miRNA - Stage"
+  ) +
+  theme_classic(base_size = 14)
+```
+
+
+```{r}
+#####################################
+# Analysis of ATACseq data
+#####################################
+
+data_ATACseq = read.delim("C:/MADIALA/Dossier scolaire/Master 2 PRIAM AgroParisTech/Cours PRIAM/Scientific projet/PRIAM_sus_scrofa_clean/Mixomic_muscle/ATACseq_counts.txt", header=TRUE, sep="\t")
+
+dim(data_ATACseq)
+```
+```{r}
+length(unique(data_ATACseq$Gene_id)) # Possible to have several peaks for a same gene
+```
+
+```{r}
+# 24133
+
+ATACseq_id <- paste(
+  data_ATACseq$Chr,
+  data_ATACseq$Peak_Start,
+  data_ATACseq$Peak_End,
+  sep = "_"
+)
+
+counts_ATACseq = as.matrix(data_ATACseq[,12:59])
+
+rownames(counts_ATACseq) = ATACseq_id
+
+meta_ATACseq = make_meta(colnames(counts_ATACseq))
+
+dds <- DESeqDataSetFromMatrix(countData = counts_ATACseq, colData = meta_ATACseq,
+                                design = ~1)
+
+# Minimal filtering (at least a count of 10 for 2 samples) 
+
+keep <- rowSums(counts(dds) >= 10) >= 2
+
+dds <- dds[keep, ]
+
+rld <- rlog(dds, blind = TRUE)
+
+ATACseq_rlog <- assay(rld)
+
+# Keep only the Muscle samples
+
+ATACseq_rlog_muscle = ATACseq_rlog[,meta_ATACseq$tissue == "muscle"]
+
+meta_ATACseq_muscle = meta_ATACseq[meta_ATACseq$tissue == "muscle",]
+
+#####################################
+# PCA analysis for the ATACseq data
+#####################################
+
+pca <- prcomp(t(ATACseq_rlog_muscle), scale. = FALSE)
+
+percentVar <- 100 * (pca$sdev^2 / sum(pca$sdev^2))
+
+pca_df <- data.frame(
+  PC1 = pca$x[, 1],
+  PC2 = pca$x[, 2],
+  stage = meta_ATACseq_muscle$stage,
+  tissue = meta_ATACseq_muscle$tissue
+)
+
+ggplot(pca_df, aes(x = PC1, y = PC2, color = stage)) +
+  geom_point(size = 2) +
+  stat_ellipse(
+    aes(group = stage),
+    level = 0.95,
+    linewidth = 0.6
+  ) +
+  labs(
+    x = paste0("PC1 (", round(percentVar[1], 1), "%)"),
+    y = paste0("PC2 (", round(percentVar[2], 1), "%)"),
+    color = "Stage",
+    title = "PCA ATACseq - Stage"
+  ) +
+  theme_classic(base_size = 14)
+```
+
+```{r}
+#####################################
+# Integrative analysis with DIABLO
+#####################################
+
+# The samples have to be in the same order
+# OK for mRNAseq and miRNA, not for ATACseq
+
+colnames(mRNAseq_rlog_muscle)
+colnames(miRNA_rlog_muscle)
+colnames(ATACseq_rlog_muscle)
+```
+
+
+```{r}
+
+# ============================================================
+# 1. PREPARATION DES DONNEES
+# ============================================================
+
+colnames(ATACseq_rlog_muscle) <- gsub(
+  "REP", "rep", colnames(ATACseq_rlog_muscle)
+)
+
+ATACseq_rlog_muscle <- ATACseq_rlog_muscle[
+  , colnames(mRNAseq_rlog_muscle)
+]
+
+X <- list(
+  mRNA  = t(mRNAseq_rlog_muscle),
+  miRNA = t(miRNA_rlog_muscle),
+  ATAC  = t(ATACseq_rlog_muscle)
+)
+
+Y <- factor(
+  sub("_muscle_rep[1-4]", "", colnames(mRNAseq_rlog_muscle))
+)
+
+list.keepX <- list(
+  mRNA = c(50, 30),
+  miRNA = c(50, 30),
+  ATAC = c(50, 30)
+)
+
+# ============================================================
+# 2. MODELE DIABLO
+# ============================================================
+
+result.sparse.diablo <- block.splsda(
+  X, Y,
+  keepX = list.keepX
+)
+
+# ============================================================
+# 3. DOSSIER DE SAUVEGARDE
+# ============================================================
+
+dir.create(
+  "DIABLO_Plots",
+  showWarnings = FALSE
+)
+
+# Fonction pour sauvegarder les graphiques Base R
+save_png <- function(filename, width = 3000, height = 2500,
+                     res = 300, expr) {
+
+  png(
+    filename = file.path("DIABLO_Plots", filename),
+    width = width,
+    height = height,
+    res = res
+  )
+
+  tryCatch(
+    force(expr),
+    finally = dev.off()
+  )
+}
+
+# ============================================================
+# 4. PLOT INDIVIDUALS
+# ============================================================
+
+save_png("01_plotIndiv.png", expr = {
+  plotIndiv(
+    result.sparse.diablo,
+    legend = TRUE,
+    ellipse = TRUE
+  )
+})
+
+# ============================================================
+# 5. PLOT VARIABLES
+# ============================================================
+
+save_png("02_plotVar.png", expr = {
+  plotVar(
+    result.sparse.diablo,
+    cex = c(2.5, 2.5, 2.5)
+  )
+})
+
+# ============================================================
+# 6. PLOT LOADINGS
+# ============================================================
+
+save_png("03_plotLoadings.png", expr = {
+  plotLoadings(
+    result.sparse.diablo,
+    method = "mean",
+    contrib = "max"
+  )
+})
+
+# ============================================================
+# 7. SELECTED VARIABLES
+# ============================================================
+
+selected_miRNA <- selectVar(
+  result.sparse.diablo,
+  comp = 1
+)$miRNA$value
+
+selected_ATAC <- selectVar(
+  result.sparse.diablo,
+  comp = 1
+)$ATAC$value
+
+# ============================================================
+# 8. CIRCOS PLOT : CUTOFF 0.95
+# ============================================================
+
+save_png("04_circos_cutoff095.png", expr = {
+  circosPlot(
+    result.sparse.diablo,
+    comp = 1,
+    cutoff = 0.95,
+    line = TRUE
+  )
+})
+
+# ============================================================
+# 9. CIRCOS PLOT : CUTOFF 0.98
+# ============================================================
+
+save_png("05_circos_cutoff098.png", expr = {
+  circosPlot(
+    result.sparse.diablo,
+    comp = 1,
+    cutoff = 0.98,
+    line = TRUE
+  )
+})
+
+# ============================================================
+# 10. CIRCOS PLOT : CUTOFF 0.99
+# ============================================================
+
+save_png("06_circos_cutoff099.png", expr = {
+  circosPlot(
+    result.sparse.diablo,
+    comp = 1,
+    cutoff = 0.99,
+    line = TRUE
+  )
+})
+
+# ============================================================
+# 11. NETWORK
+# ============================================================
+
+save_png(
+  "07_network.png",
+  width = 4000,
+  height = 3500,
+  expr = {
+    network(
+      result.sparse.diablo,
+      blocks = c("mRNA", "miRNA", "ATAC"),
+      comp = list(
+        mRNA = 1,
+        miRNA = 1,
+        ATAC = 1
+      ),
+      cutoff = 0.99,
+      cex.node.name = 0.5
+    )
+  }
+)
+
+# ============================================================
+# 12. CIM DIABLO
+# ============================================================
+
+save_png(
+  "08_cimDiablo.png",
+  width = 4000,
+  height = 3500,
+  expr = {
+    cimDiablo(
+      result.sparse.diablo,
+      comp = 1,
+      legend.position = "topleft",
+      size.legend = 0.8,
+      col.names = FALSE
+    )
+  }
+)
+
+# ============================================================
+# 13. FIN
+# ============================================================
+
+cat("All figures saved in the DIABLO_Plots folder\n")
+
+```
+
+```{r}
+#####################################################################
+# RESEAU SIMPLE : liens omiques FORTEMENT correles (sans clusters)
+# Version AUTONOME : redefinit Xu, diablo_nodes, all_feat, out_dir
+#
+# Il suffit d'avoir en memoire les objets du script d'origine :
+#   X, Y, result.sparse.diablo          (modele DIABLO)
+#   data_ATACseq, ATACseq_id            (annotation des pics ATAC)
+#   data_miRNA                          (noms des miRNA, optionnel)
+#
+# Principe du reseau :
+#  - on part des genes (mRNA) selectionnes par DIABLO
+#  - ATAC peak -> gene : pic annote au gene, correle POSITIVEMENT (r >= r_strong)
+#  - miRNA -| gene     : miRNA correle NEGATIVEMENT (r <= -r_strong)
+#  - on garde les n_top_genes genes avec les liens les plus forts
+#  Aucune notion de cluster : on ne montre que les correlations fortes.
+#####################################################################
+
+library(mixOmics)
+
+#####################################
+# A. Objets redefinis ici (plus besoin de la v4)
+#####################################
+set.seed(123)
+out_dir <- "RESULTS_network"       # dossier de sortie
+dir.create(out_dir, showWarnings = FALSE)
+
+# --- A1. Verification des objets du script d'origine ---
+req <- c("X", "Y", "result.sparse.diablo")
+miss <- req[!sapply(req, exists)]
+if (length(miss))
+  stop("Objets du script d'origine manquants : ", paste(miss, collapse = ", "),
+       ". Lancer le script d'origine jusqu'a result.sparse.diablo.")
+
+# data_ATACseq / ATACseq_id : annotation pic -> gene (colonne Gene_id).
+# Ils viennent du chargement des donnees du script d'origine. S'ils n'existent
+# pas, les recharger ici (adapter chemins et colonnes) :
+#   data_ATACseq <- read.csv("chemin/vers/ATACseq.csv")
+#   ATACseq_id   <- data_ATACseq[, 1]          # identifiant du pic, meme ordre que les lignes
+if (!exists("data_ATACseq") || !exists("ATACseq_id"))
+  stop("data_ATACseq / ATACseq_id introuvables : les charger comme dans le script d'origine.")
+stopifnot("Gene_id" %in% colnames(data_ATACseq),
+          length(ATACseq_id) == nrow(data_ATACseq))
+
+# data_miRNA : table (col. 1 = identifiant, col. 2 = nom lisible).
+# Si absente, les identifiants servent d'etiquettes.
+if (!exists("data_miRNA"))
+  data_miRNA <- data.frame(id = colnames(X$miRNA), name = colnames(X$miRNA))
+
+# --- A2. Parametres de selection des variables ---
+comps     <- 1:2     # composantes DIABLO utilisees
+padj_max  <- 0.05    # ANOVA ~ stade, ajustee BH par omique
+min_delta <- 1       # ecart min entre stades (rlog = log2)
+
+blocks <- names(X)   # "mRNA" "miRNA" "ATAC"
+lv     <- levels(Y)  # les stades
+
+# --- A3. Xu : ATAC sans doublons (un pic annote a plusieurs genes apparait
+#         en double "x", "x.1" dans X ; les doublons sont identiques) ---
+Xu <- X
+Xu$ATAC <- X$ATAC[, !duplicated(colnames(X$ATAC)), drop = FALSE]
+
+# --- A4. diablo_nodes : variables selectionnees par DIABLO (comp 1 et 2) ---
+sel <- do.call(rbind, lapply(comps, function(cp) {
+  sv <- selectVar(result.sparse.diablo, comp = cp)
+  do.call(rbind, lapply(blocks, function(b)
+    data.frame(block = b, feature = rownames(sv[[b]]$value), stringsAsFactors = FALSE)))
+}))
+sel$feature <- ifelse(sel$block == "ATAC", sub("\\.[0-9]+$", "", sel$feature), sel$feature)
+diablo_nodes <- lapply(split(sel$feature, sel$block), unique)
+
+# --- A5. all_feat : pour chaque variable, ANOVA ~ stade + amplitude ---
+# sig = variable dont le niveau change vraiment avec le stade
+# (padj < padj_max ET delta >= min_delta)
+stage_stats <- function(b) {
+  M   <- Xu[[b]]
+  Mst <- sapply(lv, function(s) colMeans(M[Y == s, , drop = FALSE]))   # moyenne par stade
+  n <- as.numeric(table(Y)); mu <- colMeans(M); k <- nlevels(Y); N <- nrow(M)
+  ssb <- as.numeric(sweep(Mst, 1, mu)^2 %*% n)                         # variance inter-stades
+  ssw <- colSums((M - t(Mst[, as.integer(Y), drop = FALSE]))^2)        # variance intra-stade
+  p   <- pf((ssb / (k - 1)) / (ssw / (N - k)), k - 1, N - k, lower.tail = FALSE)
+  p[is.na(p)] <- 1
+  data.frame(node = colnames(M), block = b,
+             delta_log2 = apply(Mst, 1, function(x) max(x) - min(x)),
+             p_anova = p, padj = p.adjust(p, "BH"),
+             row.names = NULL, stringsAsFactors = FALSE)
+}
+all_feat <- do.call(rbind, lapply(blocks, stage_stats))
+all_feat$sig       <- all_feat$padj < padj_max & all_feat$delta_log2 >= min_delta
+all_feat$in_DIABLO <- mapply(function(nm, b) nm %in% diablo_nodes[[b]],
+                             all_feat$node, all_feat$block)
+table(all_feat$block, all_feat$sig)       # nb de variables significatives par omique
+
+#####################################
+# Reseau
+#####################################
+library(igraph)
+library(ggraph)
+library(ggplot2)
+
+#####################################
+# 0. Parametres
+#####################################
+r_strong     <- 0.90   # seuil de forte correlation (|r|). Si trop peu de liens : 0.85
+n_top_genes  <- 20     # nombre de genes affiches
+max_per_gene <- 2      # max de pics ATAC et max de miRNA par gene
+hub_min      <- 3      # noeuds a >= 3 liens : contour noir + etiquette en gras
+leg_sym      <- 8      # taille des symboles dans les legendes
+lab_size     <- 4      # taille des etiquettes
+
+mol_col  <- c("mRNA" = "#56B4E9", "miRNA" = "#009E73", "ATAC peak" = "#E69F00")
+edge_col <- c("ATAC peak -> gene" = "#D55E00", "miRNA -| gene" = "#0072B2")
+
+#####################################
+# 1. Liens forts : miRNA -| gene et ATAC peak -> gene
+#####################################
+# Variables candidates : significatives (changent avec le stade) ou DIABLO
+pool      <- all_feat$node[all_feat$sig | all_feat$in_DIABLO]
+seeds     <- intersect(diablo_nodes[["mRNA"]], colnames(Xu$mRNA))
+pool_mir  <- intersect(colnames(Xu$miRNA), pool)
+pool_atac <- intersect(colnames(Xu$ATAC),  pool)
+
+# -- miRNA -| gene : miRNA tres anti-correles a l'expression du gene
+Rm <- suppressWarnings(cor(Xu$mRNA[, seeds, drop = FALSE], Xu$miRNA[, pool_mir, drop = FALSE]))
+Rm[is.na(Rm)] <- 0
+mir_edges <- do.call(rbind, lapply(seq_along(seeds), function(i) {
+  r <- Rm[i, ]; names(r) <- colnames(Rm)
+  r <- sort(r[r <= -r_strong])                          # du plus negatif au moins negatif
+  r <- r[seq_len(min(length(r), max_per_gene))]
+  if (!length(r)) return(NULL)
+  data.frame(from = names(r), to = seeds[i], r = as.numeric(r),
+             type = "miRNA -| gene", stringsAsFactors = FALSE)
+}))
+
+# -- ATAC peak -> gene : pics annotes au gene, tres correles a son expression
+gl <- strsplit(as.character(data_ATACseq$Gene_id), "[;,|]")
+peak_gene  <- data.frame(peak = rep(ATACseq_id, lengths(gl)),
+                         gene = toupper(trimws(unlist(gl))), stringsAsFactors = FALSE)
+gene2peaks <- split(peak_gene$peak, peak_gene$gene)
+
+atac_edges <- do.call(rbind, lapply(seeds, function(s) {
+  keys <- unique(toupper(c(sub("\\|.*", "", s), sub(".*\\|", "", s))))
+  pk_s <- intersect(unique(unlist(gene2peaks[keys])), pool_atac)
+  if (!length(pk_s)) return(NULL)
+  r <- suppressWarnings(as.numeric(cor(Xu$mRNA[, s], Xu$ATAC[, pk_s, drop = FALSE])))
+  names(r) <- pk_s
+  r <- sort(r[!is.na(r) & r >= r_strong], decreasing = TRUE)
+  r <- r[seq_len(min(length(r), max_per_gene))]
+  if (!length(r)) return(NULL)
+  data.frame(from = names(r), to = s, r = as.numeric(r),
+             type = "ATAC peak -> gene", stringsAsFactors = FALSE)
+}))
+
+edges_all <- rbind(mir_edges, atac_edges)
+if (is.null(edges_all) || nrow(edges_all) == 0)
+  stop("Aucun lien : baisser r_strong (ex. 0.85).")
+edges_all$abs_r <- abs(edges_all$r)
+
+#####################################
+# 2. Les n_top_genes genes avec les liens les plus forts
+#####################################
+# Classement : d'abord les genes lies a la fois a de l'ATAC ET a un miRNA,
+# puis par somme des |r| de leurs liens.
+tot   <- tapply(edges_all$abs_r, edges_all$to, sum)
+ntype <- tapply(edges_all$type,  edges_all$to, function(x) length(unique(x)))
+rank_df <- data.frame(gene = names(tot), score = as.numeric(tot),
+                      n_types = as.numeric(ntype[names(tot)]), stringsAsFactors = FALSE)
+rank_df <- rank_df[order(-rank_df$n_types, -rank_df$score), ]
+top_genes <- head(rank_df$gene, n_top_genes)
+cat("Genes avec au moins un lien fort :", nrow(rank_df),
+    "| affiches :", length(top_genes), "\n")
+
+edges <- edges_all[edges_all$to %in% top_genes, ]
+
+#####################################
+# 3. Noeuds et graphe
+#####################################
+ids <- unique(c(edges$from, edges$to))
+blk <- all_feat$block[match(ids, all_feat$node)]
+
+# Noms lisibles : symbole du gene, "ChrX" pour un pic ATAC, nom du miRNA
+mir_lab <- setNames(as.character(data_miRNA[, 2]), as.character(data_miRNA[, 1]))
+lab <- ids
+lab[blk == "mRNA"] <- sub(".*\\|", "", ids[blk == "mRNA"])
+lab[blk == "ATAC"] <- sub("^([^_]+)_.*$", "Chr\\1", ids[blk == "ATAC"])
+m <- blk == "miRNA" & ids %in% names(mir_lab) & !is.na(mir_lab[ids])
+lab[m] <- mir_lab[ids[m]]
+
+nd <- data.frame(name = ids, label = lab,
+                 molecule = ifelse(blk == "ATAC", "ATAC peak", blk),
+                 stringsAsFactors = FALSE)
+
+g <- graph_from_data_frame(edges, directed = FALSE, vertices = nd)
+V(g)$degree <- degree(g)
+V(g)$hub    <- V(g)$degree >= hub_min
+
+# Mise en page par composante connexe (chaque gene avec ses regulateurs)
+comps <- decompose(g)
+if (length(comps) > 1) {
+  lay <- merge_coords(comps, lapply(comps, layout_with_fr))
+  lay <- lay[match(V(g)$name, unlist(lapply(comps, function(x) V(x)$name))), ]
+} else lay <- layout_with_fr(g)
+
+#####################################
+# 4. Dessin
+#####################################
+n_mol <- table(factor(nd$molecule, levels = c("mRNA", "miRNA", "ATAC peak")))
+
+p <- ggraph(g, layout = "manual", x = lay[, 1], y = lay[, 2]) +
+  geom_edge_link(aes(edge_colour = type, edge_width = abs_r), edge_alpha = 0.65) +
+  geom_node_point(aes(shape = molecule, fill = molecule, size = degree),
+                  colour = "grey25", stroke = 0.4) +
+  geom_node_point(data = function(d) d[d$hub, ],
+                  aes(shape = molecule, fill = molecule, size = degree),
+                  colour = "black", stroke = 1.4, show.legend = FALSE) +
+  geom_node_text(aes(label = label, fontface = ifelse(hub, "bold", "plain")),
+                 repel = TRUE, size = lab_size, max.overlaps = Inf,
+                 box.padding = 0.5, point.padding = 0.3, segment.colour = "grey40") +
+  scale_shape_manual(values = c("ATAC peak" = 22, "miRNA" = 24, "mRNA" = 21),
+                     breaks = c("ATAC peak", "miRNA", "mRNA"), name = "Molecule") +
+  scale_fill_manual(values = mol_col, breaks = c("ATAC peak", "miRNA", "mRNA"),
+                    name = "Omics") +
+  scale_size_continuous(range = c(4, 13), name = "Degree", breaks = scales::breaks_pretty(3)) +
+  scale_edge_colour_manual(values = edge_col, name = "Interaction") +
+  scale_edge_width(range = c(0.6, 2), name = "|r|") +
+  guides(shape = guide_legend(order = 1, override.aes = list(size = leg_sym)),
+         fill  = guide_legend(order = 1, override.aes = list(shape = c(22, 24, 21), size = leg_sym)),
+         size  = guide_legend(order = 2, override.aes = list(shape = 21, fill = "black")),
+         edge_colour = guide_legend(order = 3),
+         edge_width  = guide_legend(order = 4)) +
+  labs(title = sprintf("Strongly correlated ATAC-seq / miRNA / mRNA network (|r| >= %.2f)", r_strong),
+       subtitle = sprintf("%d genes | %d miRNAs | %d ATAC peaks | %d edges",
+                          n_mol[["mRNA"]], n_mol[["miRNA"]], n_mol[["ATAC peak"]], ecount(g))) +
+  theme_void() +
+  theme(plot.title = element_text(face = "bold", size = 17),
+        plot.subtitle = element_text(size = 12, margin = margin(b = 8)),
+        legend.title = element_text(face = "bold", size = 17),
+        legend.text  = element_text(size = 15),
+        legend.key.size  = unit(1.4, "cm"),
+        legend.spacing.y = unit(0.4, "cm"),
+        plot.margin = margin(10, 10, 10, 10))
+
+print(p)
+ggsave(file.path(out_dir, "network_strong_correlations.png"), p, width = 16, height = 11, dpi = 300)
+ggsave(file.path(out_dir, "network_strong_correlations.pdf"), p, width = 16, height = 11)
+
+# Tables (Cytoscape / Excel)
+write.csv(edges,   file.path(out_dir, "network_strong_edges.csv"), row.names = FALSE)
+write.csv(rank_df, file.path(out_dir, "network_strong_gene_ranking.csv"), row.names = FALSE)
+write_graph(g, file.path(out_dir, "network_strong.graphml"), format = "graphml")
+```
+GO Biological process
+
+
+```{r}
+#####################################################################
+# FIGURE A : ENRICHISSEMENT GO BIOLOGICAL PROCESS PAR STADE - PORC
+# Version AUTONOME : redefinit Xu, all_feat, out_dir
+#
+# Format "matrice" : chaque terme apparait UNE fois (ligne), les stades sont
+# les colonnes, les bulles sont placees la ou le terme est enrichi. Les termes
+# sont groupes par categorie sur un fond colore (nom de la categorie a droite).
+#
+# Lecture : taille = nombre de genes ; couleur = -log10(p ajustee BH)
+#
+# PALETTES SCIENTIFIQUES
+#   categories : Okabe-Ito (concue pour le daltonisme)
+#   p-value    : viridis "mako" (perceptuellement uniforme, sans jaune)
+#
+# TOUT est calcule sur le PORC (Sus scrofa) : annotation GO org.Ss.eg.db,
+# univers = mRNA mesures chez le porc.
+#
+# CATEGORIES (classification officielle, pas de mots-cles) : un terme est
+# "Immune" / "Developmental" / "Metabolic" s'il descend de GO:0002376 /
+# GO:0032502 / GO:0008152 dans la hierarchie GO (package GO.db) ;
+# dans aucune de ces branches -> "Basic biological processes".
+#
+# Objets du script d'origine requis : X, Y
+#
+# DEFINITION de "specifique d'un stade" (a justifier dans les methodes) :
+#   mRNA dont le niveau change avec le stade (ANOVA ~ stade, p ajustee BH
+#   < padj_max, amplitude >= min_delta) ET dont la moyenne est la plus haute
+#   a ce stade. Option spec_gap : ecart minimal avec le 2e stade le plus haut.
+#####################################################################
+
+#####################################
+# 0. Parametres
+#####################################
+stage_names <- c(stage1 = "Early", stage2 = "Late", stage3 = "Newborn")  # A VERIFIER
+
+orgdb_name <- "org.Ss.eg.db"   # annotation GO du porc (Sus scrofa)
+id_type    <- "SYMBOL"         # identifiants dans les noms de mRNA ("SYMBOL" ou "ENSEMBL")
+                               #   verifier : head(colnames(X$mRNA))
+                               #   chez le porc, souvent "ENSEMBL" (ENSSSCG...)
+
+padj_max  <- 0.05    # ANOVA ~ stade, ajustee BH
+min_delta <- 1       # amplitude min entre stades (rlog = log2)
+spec_gap  <- 0       # ecart min entre le 1er et le 2e stade (0 = pas de contrainte)
+
+p_cut    <- 0.05     # seuil p.adjust (BH)
+q_cut    <- 0.2
+min_gs   <- 10       # taille mini d'un terme GO
+max_gs   <- 500      # taille maxi d'un terme GO
+simp_cut <- 0.7      # fusion des termes GO redondants (similarite)
+
+top_per_cat <- 5     # termes retenus PAR STADE et PAR CATEGORIE (les plus significatifs) ;
+                     # la figure montre l'union de ces termes, avec leurs bulles dans
+                     # TOUS les stades ou ils sont enrichis
+
+# Categories GO : racines de la hierarchie (MODIFIABLES)
+go_roots <- c(Immune        = "GO:0002376",   # immune system process
+              Developmental = "GO:0032502",   # developmental process
+              Metabolic     = "GO:0008152")   # metabolic process
+# Terme dans plusieurs branches : range dans la 1re de go_roots (Immune > Developmental
+# > Metabolic) ; les 3 indicateurs restent dans GO_BP_all_stages.csv.
+
+# Blocs de la figure (ordre = de haut en bas) et couleurs Okabe-Ito
+cat_levels <- c("General", "Developmental", "Immune", "Metabolic")
+cat_labels <- c(General = "Basic biological processes", Developmental = "Developmental processes",
+                Immune = "Immune processes", Metabolic = "Metabolic processes")
+cat_cols   <- c(General       = "#999999",    # gris
+                Developmental = "#CC79A7",    # pourpre rougeatre
+                Immune        = "#56B4E9",    # bleu ciel
+                Metabolic     = "#009E73")    # vert bleute
+
+#####################################
+# A. Objets redefinis ici
+#####################################
+set.seed(123)
+out_dir <- "RESULTS_clusters_network"
+dir.create(out_dir, showWarnings = FALSE)
+
+req <- c("X", "Y")
+miss <- req[!sapply(req, exists)]
+if (length(miss))
+  stop("Objets du script d'origine manquants : ", paste(miss, collapse = ", "))
+
+lv        <- levels(Y)
+stopifnot(length(lv) == 3)
+stage_lab <- unname(stage_names[lv])      # "Early" "Late" "Newborn"
+
+# Xu : ATAC sans doublons (seul le bloc mRNA sert ici)
+Xu <- X
+if (!is.null(X$ATAC))
+  Xu$ATAC <- X$ATAC[, !duplicated(colnames(X$ATAC)), drop = FALSE]
+
+# all_feat (mRNA) : moyenne par stade, stade le plus haut, ANOVA ~ stade (test F en bloc)
+#  sig = padj < padj_max ET delta >= min_delta ET ecart au 2e stade >= spec_gap
+stage_stats <- function(b) {
+  M   <- Xu[[b]]
+  Mst <- sapply(lv, function(s) colMeans(M[Y == s, , drop = FALSE]))   # variables x stades
+  n <- as.numeric(table(Y)); mu <- colMeans(M); k <- nlevels(Y); N <- nrow(M)
+  ssb <- as.numeric(sweep(Mst, 1, mu)^2 %*% n)                         # variance inter-stades
+  ssw <- colSums((M - t(Mst[, as.integer(Y), drop = FALSE]))^2)        # variance intra-stade
+  p   <- pf((ssb / (k - 1)) / (ssw / (N - k)), k - 1, N - k, lower.tail = FALSE)
+  p[is.na(p)] <- 1
+  srt <- t(apply(Mst, 1, sort, decreasing = TRUE))
+  data.frame(node = colnames(M), block = b,
+             top_stage  = lv[max.col(Mst, ties.method = "first")],
+             delta_log2 = srt[, 1] - srt[, 3],                         # max - min
+             gap_top    = srt[, 1] - srt[, 2],                         # 1er - 2e stade
+             p_anova = p, padj = p.adjust(p, "BH"),
+             row.names = NULL, stringsAsFactors = FALSE)
+}
+all_feat <- stage_stats("mRNA")
+all_feat$stage <- stage_lab[match(all_feat$top_stage, lv)]
+all_feat$sig   <- all_feat$padj < padj_max & all_feat$delta_log2 >= min_delta &
+                  all_feat$gap_top >= spec_gap
+
+cat("mRNA specifiques par stade :\n")
+print(table(all_feat$stage[all_feat$sig]))
+
+#####################################
+# 1. Packages
+#####################################
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+need <- c("clusterProfiler", "GO.db", orgdb_name)
+miss <- need[!sapply(need, requireNamespace, quietly = TRUE)]
+if (length(miss)) BiocManager::install(miss, update = FALSE, ask = FALSE)
+
+library(clusterProfiler)
+library(GO.db)
+library(ggplot2)
+library(orgdb_name, character.only = TRUE)
+OrgDb <- get(orgdb_name)
+
+fig_dir <- file.path(out_dir, "functional_enrichment")
+dir.create(fig_dir, showWarnings = FALSE)
+
+#####################################
+# 2. Conversion des noms de mRNA -> identifiants ENTREZ (porc)
+#####################################
+mrna_to_entrez <- function(x) {
+  ids <- if (id_type == "SYMBOL") sub(".*\\|", "", x) else sub("\\|.*", "", x)
+  if (id_type == "ENSEMBL") ids <- sub("\\.[0-9]+$", "", ids)
+  ids <- unique(ids[!is.na(ids) & ids != ""])
+  m <- tryCatch(suppressMessages(suppressWarnings(
+         bitr(ids, fromType = id_type, toType = "ENTREZID", OrgDb = OrgDb))),
+       error = function(e) NULL)
+  if (is.null(m)) character(0) else unique(m$ENTREZID)
+}
+
+# Univers : tous les mRNA mesures (reference statistique de l'enrichissement)
+universe <- mrna_to_entrez(colnames(Xu$mRNA))
+genes_by_stage <- lapply(stage_lab, function(s)
+  mrna_to_entrez(all_feat$node[all_feat$sig & all_feat$stage == s]))
+names(genes_by_stage) <- stage_lab
+
+cat("\nOrganisme : porc (Sus scrofa) |", orgdb_name, "\n")
+cat("Univers :", length(universe), "genes ENTREZ sur", ncol(Xu$mRNA), "mRNA mesures\n")
+cat("Genes specifiques :", paste(names(genes_by_stage), lengths(genes_by_stage), sep = "=", collapse = " | "), "\n")
+# Garde-fou : chez le porc beaucoup de genes n'ont qu'un identifiant Ensembl (ENSSSCG...).
+if (length(universe) < 0.5 * ncol(Xu$mRNA))
+  warning("Moins de 50% des mRNA sont convertis en ENTREZ : essayer id_type <- \"",
+          if (id_type == "SYMBOL") "ENSEMBL" else "SYMBOL", "\" (voir head(colnames(X$mRNA))).")
+
+#####################################
+# 3. Enrichissement GO-BP par stade (termes redondants fusionnes)
+#####################################
+cap <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))   # 1re lettre en majuscule
+
+enrich_go <- function(ent) {
+  if (length(ent) < 5) return(NULL)
+  res <- tryCatch(
+    enrichGO(gene = ent, universe = universe, OrgDb = OrgDb, keyType = "ENTREZID",
+             ont = "BP", pAdjustMethod = "BH", pvalueCutoff = p_cut, qvalueCutoff = q_cut,
+             minGSSize = min_gs, maxGSSize = max_gs),
+    error = function(e) NULL)
+  if (is.null(res) || nrow(as.data.frame(res)) == 0) return(NULL)
+  res <- tryCatch(simplify(res, cutoff = simp_cut, by = "p.adjust", select_fun = min),
+                  error = function(e) res)                 # fusion des termes redondants
+  d <- as.data.frame(res)
+  d <- d[d$p.adjust < p_cut, ]
+  d$label <- cap(d$Description)
+  d[order(d$p.adjust), ]
+}
+
+go_res <- lapply(stage_lab, function(s) { cat("\n== GO-BP", s, "\n"); enrich_go(genes_by_stage[[s]]) })
+names(go_res) <- stage_lab
+cat("\nTermes GO-BP significatifs :",
+    paste(stage_lab, sapply(go_res, function(d) if (is.null(d)) 0 else nrow(d)), sep = "=", collapse = " | "), "\n")
+
+#####################################
+# 4. Categories : hierarchie officielle de la Gene Ontology
+#####################################
+# Un terme appartient a une branche s'il EST la racine ou s'il en DESCEND.
+go_category <- function(ids) {
+  anc <- mget(ids, GOBPANCESTOR, ifnotfound = NA)          # tous les ancetres de chaque terme
+  fl  <- vapply(go_roots, function(r)
+           vapply(seq_along(ids), function(i) ids[i] == r || r %in% anc[[i]], logical(1)),
+         logical(length(ids)))
+  fl  <- matrix(fl, nrow = length(ids), dimnames = list(ids, names(go_roots)))
+  first <- names(go_roots)[apply(fl, 1, function(r) if (any(r)) which(r)[1] else NA_integer_)]
+  data.frame(category = ifelse(is.na(first), "General", first), fl,
+             check.names = FALSE, row.names = NULL)
+}
+
+go_all <- do.call(rbind, lapply(stage_lab, function(s) {
+  d <- go_res[[s]]; if (is.null(d)) return(NULL)
+  cbind(stage = s, d, go_category(d$ID))
+}))
+if (is.null(go_all)) stop("Aucun terme GO-BP enrichi : verifier id_type / jeux de genes.")
+write.csv(go_all, file.path(fig_dir, "GO_BP_all_stages.csv"), row.names = FALSE)
+
+cat("\nRepartition des categories (tous termes significatifs) :\n")
+print(table(go_all$stage, go_all$category))
+
+#####################################
+# 5. Figure A
+#####################################
+wrap_lab <- function(x, w = 62) unname(vapply(x, function(s) paste(strwrap(s, w), collapse = "\n"), ""))
+
+# 1) termes retenus : top_per_cat par stade et par categorie
+sel <- unique(do.call(rbind, lapply(
+  split(go_all, list(go_all$stage, go_all$category), drop = TRUE),
+  function(d) head(d[order(d$p.adjust), ], top_per_cat)))$ID)
+pd <- go_all[go_all$ID %in% sel, ]                        # toutes leurs bulles (tous stades)
+pd$stage <- factor(pd$stage, levels = stage_lab)
+pd$logp  <- -log10(pmax(pd$p.adjust, 1e-300))
+
+# 2) ordre des lignes : par categorie, puis stade d'apparition, puis p minimale
+cats_present <- cat_levels[cat_levels %in% pd$category]
+tt <- do.call(rbind, lapply(split(pd, pd$ID), function(d)
+  data.frame(ID = d$ID[1], label = d$label[1], category = d$category[1],
+             first_stage = min(match(as.character(d$stage), stage_lab)),
+             best_p = min(d$p.adjust), stringsAsFactors = FALSE)))
+tt <- tt[order(match(tt$category, cats_present), tt$first_stage, tt$best_p), ]
+lab_of <- setNames(tt$label, tt$ID)
+pd$ID      <- factor(pd$ID, levels = rev(tt$ID))           # 1er terme en haut
+pd$cat_lab <- factor(cat_labels[pd$category], levels = cat_labels[cats_present])
+
+# 3) graphique
+pA <- ggplot(pd, aes(x = stage, y = ID))
+for (k in cats_present) {                                   # fond colore + cadre pointille par bloc
+  rd <- data.frame(cat_lab = factor(cat_labels[[k]], levels = cat_labels[cats_present]))
+  pA <- pA + geom_rect(data = rd, inherit.aes = FALSE,
+                       aes(xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf),
+                       fill = cat_cols[[k]], alpha = 0.22, colour = cat_cols[[k]],
+                       linetype = "dashed", linewidth = 0.7)
+}
+pA <- pA +
+  geom_point(aes(size = Count, colour = logp)) +
+  facet_grid(cat_lab ~ ., scales = "free_y", space = "free_y",
+             labeller = labeller(cat_lab = label_wrap_gen(22))) +
+  scale_x_discrete(limits = stage_lab, drop = FALSE) +
+  scale_y_discrete(position = "right", labels = function(x) wrap_lab(lab_of[x])) +
+  # viridis "mako" : sombre = tres significatif ; pas de jaune, lisible sur fond colore
+  scale_colour_viridis_c(option = "mako", direction = -1, begin = 0, end = 0.75,
+                         name = expression(-log[10](adj.~italic(p)))) +
+  scale_size_continuous(range = c(2.5, 9), breaks = scales::breaks_pretty(5),
+                        name = "Number of genes") +
+  guides(colour = guide_colourbar(order = 1), size = guide_legend(order = 2)) +
+  labs(x = NULL, y = NULL, tag = "A") +
+  theme_minimal(base_size = 13) +
+  theme(panel.grid.minor = element_blank(),
+        panel.grid.major = element_line(colour = "grey85", linewidth = 0.3),
+        panel.spacing.y = unit(0.12, "cm"),
+        strip.placement = "outside",
+        strip.background = element_blank(),
+        strip.text.y.right = element_text(angle = 0, hjust = 0, face = "bold", size = 12),
+        axis.text.x = element_text(size = 13, colour = "black"),
+        axis.text.y.right = element_text(size = 10.5, lineheight = 0.85, colour = "grey15"),
+        legend.title = element_text(size = 12), legend.text = element_text(size = 11),
+        plot.tag = element_text(face = "bold", size = 22))
+
+h <- max(5, 0.26 * nrow(tt) + 2.5)
+print(pA)
+ggsave(file.path(fig_dir, "FigureA_GO_BP_by_stage.png"), pA, width = 12, height = h, dpi = 300)
+ggsave(file.path(fig_dir, "FigureA_GO_BP_by_stage.pdf"), pA, width = 12, height = h)
+cat("\nFigure A et tables enregistrees dans :", fig_dir, "\n")
+```
+
+
+
+
+
+
